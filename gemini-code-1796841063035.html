@@ -1,0 +1,231 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Hayekian Currency Competition: Gold vs. Bitcoin Base</title>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  <style>
+    :root {
+      --bg: #0f172a;
+      --card: #1e293b;
+      --text: #f8fafc;
+      --muted: #94a3b8;
+      --gold: #eab308;
+      --btc: #f97316;
+      --accent: #38bdf8;
+    }
+    * { box-sizing: border-box; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
+    body { margin: 0; background: var(--bg); color: var(--text); padding: 16px; }
+    .container { max-width: 1100px; margin: 0 auto; }
+    h1 { font-size: 1.35rem; margin: 0 0 6px; }
+    p.subtitle { color: var(--muted); font-size: 0.9rem; margin: 0 0 16px; }
+    .controls {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+      gap: 12px;
+      background: var(--card);
+      padding: 16px;
+      border-radius: 12px;
+      margin-bottom: 16px;
+    }
+    .control-group { display: flex; flex-direction: column; gap: 6px; }
+    label { font-size: 0.82rem; color: var(--muted); display: flex; justify-content: space-between; }
+    label span { color: var(--text); font-weight: 600; }
+    select, input[type="range"] { width: 100%; accent-color: var(--accent); }
+    select {
+      background: #0f172a; color: var(--text); border: 1px solid #334155;
+      padding: 8px; border-radius: 8px; font-size: 0.9rem;
+    }
+    .toggle-row { display: flex; gap: 8px; }
+    .toggle-btn {
+      flex: 1; padding: 9px; border: 1px solid #334155; border-radius: 8px;
+      background: #0f172a; color: var(--text); font-weight: 600; cursor: pointer; font-size: 0.85rem;
+    }
+    .toggle-btn.active-gold { background: var(--gold); color: #0f172a; border-color: var(--gold); }
+    .toggle-btn.active-btc { background: var(--btc); color: #0f172a; border-color: var(--btc); }
+    .charts { display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 16px; }
+    .chart-card { background: var(--card); padding: 14px; border-radius: 12px; }
+    .chart-card h2 { font-size: 0.95rem; margin: 0 0 10px; color: var(--text); }
+    canvas { width: 100% !important; height: 250px !important; }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <h1>Hayekian Competing Currencies Simulator</h1>
+    <p class="subtitle">Elastic Gold Base vs. Fixed-Supply Bitcoin Base &amp; Thiers' Law Dynamics</p>
+
+    <div class="controls">
+      <div class="control-group">
+        <label>Monetary Base Standard</label>
+        <div class="toggle-row">
+          <button id="btnGold" class="toggle-btn active-gold" onclick="setBase('gold')">Gold (Elastic)</button>
+          <button id="btnBtc" class="toggle-btn" onclick="setBase('btc')">Bitcoin (Fixed)</button>
+        </div>
+      </div>
+
+      <div class="control-group">
+        <label>Preset Scenario</label>
+        <select id="preset" onchange="applyPreset()">
+          <option value="prod">1. Productivity Boom</option>
+          <option value="shock">2. Liquidity Shock + High Debt</option>
+          <option value="run">3. Weak-Issuer Run (Thiers' Law)</option>
+          <option value="oligo">4. High-Discipline Oligopoly</option>
+        </select>
+      </div>
+
+      <div class="control-group">
+        <label>Gold Supply Growth <span id="lblGoldGrowth">1.5%</span></label>
+        <input type="range" id="goldGrowth" min="0" max="0.10" step="0.005" value="0.015" oninput="update()" />
+      </div>
+
+      <div class="control-group">
+        <label>Real GDP Growth <span id="lblGdpGrowth">2.5%</span></label>
+        <input type="range" id="gdpGrowth" min="-0.02" max="0.08" step="0.005" value="0.025" oninput="update()" />
+      </div>
+
+      <div class="control-group">
+        <label>Debt Burden Factor <span id="lblDebt">0.50</span></label>
+        <input type="range" id="debtBurden" min="0" max="1.5" step="0.1" value="0.5" oninput="update()" />
+      </div>
+
+      <div class="control-group">
+        <label>Liquidity Shock Size <span id="lblShock">0.20</span></label>
+        <input type="range" id="shockSize" min="-0.3" max="0.5" step="0.05" value="0.2" oninput="update()" />
+      </div>
+
+      <div class="control-group">
+        <label>Issuer A Discipline <span id="lblDiscA">0.99</span></label>
+        <input type="range" id="discA" min="0.5" max="1.0" step="0.01" value="0.99" oninput="update()" />
+      </div>
+
+      <div class="control-group">
+        <label>Issuer B Discipline <span id="lblDiscB">0.84</span></label>
+        <input type="range" id="discB" min="0.3" max="1.0" step="0.02" value="0.84" oninput="update()" />
+      </div>
+
+      <div class="control-group">
+        <label>Issuer C Discipline <span id="lblDiscC">0.45</span></label>
+        <input type="range" id="discC" min="0.1" max="1.0" step="0.02" value="0.45" oninput="update()" />
+      </div>
+    </div>
+
+    <div class="charts">
+      <div class="chart-card">
+        <h2>1. Base Purchasing Power vs. Real Output</h2>
+        <canvas id="chartBase"></canvas>
+      </div>
+      <div class="chart-card">
+        <h2>2. Issuer Exchange Rate vs. Base (Parity = 1.0)</h2>
+        <canvas id="chartPeg"></canvas>
+      </div>
+      <div class="chart-card">
+        <h2>3. Real Goods Purchasing Power by Issuer</h2>
+        <canvas id="chartRealPP"></canvas>
+      </div>
+      <div class="chart-card">
+        <h2>4. Thiers' Law Market Share (%)</h2>
+        <canvas id="chartShare"></canvas>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    let baseMode = 'gold';
+    const steps = 120;
+    const labels = Array.from({ length: steps }, (_, i) => i);
+
+    // Deterministic pseudo-random generator (matches fixed seed behavior)
+    function mulberry32(a) {
+      return function () {
+        let t = (a += 0x6d2b79f5);
+        t = Math.imul(t ^ (t >>> 15), t | 1);
+        t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+        return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+      };
+    }
+    function randNorm(rng) {
+      let u = 0, v = 0;
+      while (u === 0) u = rng();
+      while (v === 0) v = rng();
+      return Math.sqrt(-2.0 * Math.log(u)) * Math.cos(2.0 * Math.PI * v);
+    }
+
+    function setBase(mode) {
+      baseMode = mode;
+      document.getElementById('btnGold').className = mode === 'gold' ? 'toggle-btn active-gold' : 'toggle-btn';
+      document.getElementById('btnBtc').className = mode === 'btc' ? 'toggle-btn active-btc' : 'toggle-btn';
+      document.getElementById('goldGrowth').disabled = mode === 'btc';
+      update();
+    }
+
+    function applyPreset() {
+      const p = document.getElementById('preset').value;
+      const setVals = (g, gdp, debt, shock, a, b, c) => {
+        document.getElementById('goldGrowth').value = g;
+        document.getElementById('gdpGrowth').value = gdp;
+        document.getElementById('debtBurden').value = debt;
+        document.getElementById('shockSize').value = shock;
+        document.getElementById('discA').value = a;
+        document.getElementById('discB').value = b;
+        document.getElementById('discC').value = c;
+      };
+      if (p === 'prod') setVals(0.02, 0.04, 0.5, 0.05, 0.99, 0.88, 0.55);
+      if (p === 'shock') setVals(0.015, 0.015, 1.2, 0.40, 1.00, 0.72, 0.40);
+      if (p === 'run') setVals(0.015, 0.02, 0.4, 0.20, 0.98, 0.78, 0.30);
+      if (p === 'oligo') setVals(0.015, 0.025, 0.3, 0.10, 0.99, 0.97, 0.95);
+      update();
+    }
+
+    const commonOpts = {
+      responsive: true,
+      maintainAspectRatio: false,
+      animation: false,
+      elements: { point: { radius: 0 } },
+      plugins: { legend: { labels: { color: '#cbd5e1', boxWidth: 12, font: { size: 11 } } } },
+      scales: {
+        x: { ticks: { color: '#94a3b8', maxTicksLimit: 6 }, grid: { color: '#334155' } },
+        y: { ticks: { color: '#94a3b8' }, grid: { color: '#334155' } }
+      }
+    };
+
+    const chartBase = new Chart(document.getElementById('chartBase'), { type: 'line', data: { labels, datasets: [] }, options: commonOpts });
+    const chartPeg = new Chart(document.getElementById('chartPeg'), { type: 'line', data: { labels, datasets: [] }, options: commonOpts });
+    const chartRealPP = new Chart(document.getElementById('chartRealPP'), { type: 'line', data: { labels, datasets: [] }, options: commonOpts });
+    const chartShare = new Chart(document.getElementById('chartShare'), {
+      type: 'line',
+      data: { labels, datasets: [] },
+      options: {
+        ...commonOpts,
+        scales: {
+          x: commonOpts.scales.x,
+          y: { stacked: true, min: 0, max: 100, ticks: { color: '#94a3b8' }, grid: { color: '#334155' } }
+        }
+      }
+    });
+
+    function update() {
+      const isBtc = baseMode === 'btc';
+      const goldGrowth = parseFloat(document.getElementById('goldGrowth').value);
+      const gdpGrowth = parseFloat(document.getElementById('gdpGrowth').value);
+      const debtBurden = parseFloat(document.getElementById('debtBurden').value);
+      const shockSize = parseFloat(document.getElementById('shockSize').value);
+      const discA = parseFloat(document.getElementById('discA').value);
+      const discB = parseFloat(document.getElementById('discB').value);
+      const discC = parseFloat(document.getElementById('discC').value);
+
+      document.getElementById('lblGoldGrowth').textContent = isBtc ? '0.0% (Fixed)' : (goldGrowth * 100).toFixed(1) + '%';
+      document.getElementById('lblGdpGrowth').textContent = (gdpGrowth * 100).toFixed(1) + '%';
+      document.getElementById('lblDebt').textContent = debtBurden.toFixed(2);
+      document.getElementById('lblShock').textContent = shockSize.toFixed(2);
+      document.getElementById('lblDiscA').textContent = discA.toFixed(2);
+      document.getElementById('lblDiscB').textContent = discB.toFixed(2);
+      document.getElementById('lblDiscC').textContent = discC.toFixed(2);
+
+      const rng = mulberry32(42);
+      const dt = 1 / 12;
+      const effGrowth = isBtc ? 0 : goldGrowth;
+
+      const realOut = [], baseStock = [], shock = [], noise = [0];
+      for (let i = 0; i < steps; i++) {
+        realOut.push(100 * Math.exp(gdpGrowth *
